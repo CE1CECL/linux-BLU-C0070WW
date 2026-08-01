@@ -64,6 +64,9 @@
 #include <asm/xen/hypervisor.h>
 #include <asm/mmu_context.h>
 
+#ifdef CONFIG_UDC
+#include <linux/udc.h>
+#endif
 phys_addr_t __fdt_pointer __initdata;
 
 /*
@@ -304,6 +307,9 @@ void __init setup_arch(char **cmdline_p)
 	smp_init_cpus();
 	smp_build_mpidr_hash();
 
+	/* Init percpu seeds for random tags after cpus are set up. */
+	kasan_init_tags();
+
 #ifdef CONFIG_ARM64_SW_TTBR0_PAN
 	/*
 	 * Make sure init_thread_info.ttbr0 always generates translation
@@ -326,8 +332,21 @@ void __init setup_arch(char **cmdline_p)
 			"This indicates a broken bootloader or old kernel\n",
 			boot_args[1], boot_args[2], boot_args[3]);
 	}
-}
 
+}
+static int __init arm64_device_init(void)
+{
+	#ifdef CONFIG_UDC 
+
+			udc_create( );
+	#endif
+		
+	#ifdef CONFIG_UDC_GPIO    
+			udc_gpio_init();
+	#endif
+	return 0;
+}
+arch_initcall_sync(arm64_device_init);
 static int __init topology_init(void)
 {
 	int i;
